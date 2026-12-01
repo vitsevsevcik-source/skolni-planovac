@@ -7,6 +7,10 @@ const taskForm = document.getElementById("task-form");
 const taskTitleInput = document.getElementById("task-title");
 const toast = document.getElementById("toast");
 const themeToggle = document.getElementById("theme-toggle");
+const rouletteDialog = document.getElementById("roulette-dialog");
+const rouletteWheel = document.getElementById("roulette-wheel");
+const rouletteResult = document.getElementById("roulette-result");
+const rouletteSpinButton = document.getElementById("roulette-spin");
 
 const filterLabels = {
   all: "Všechny úkoly",
@@ -17,6 +21,8 @@ const filterLabels = {
 let activeFilter = "all";
 let tasks = loadTasks();
 let toastTimeout;
+let rouletteRotation = 0;
+let rouletteTimeout;
 
 function getSavedTheme() {
   try {
@@ -143,9 +149,9 @@ function formatDueDate(dateValue) {
   return new Intl.DateTimeFormat("cs-CZ", { day: "numeric", month: "short" }).format(due);
 }
 
-function createTaskElement(task) {
+function createTaskElement(task, animate = false) {
   const item = document.createElement("article");
-  item.className = `task-item${task.completed ? " is-completed" : ""}`;
+  item.className = `task-item${task.completed ? " is-completed" : ""}${animate ? " is-entering" : ""}`;
 
   const checkbox = document.createElement("button");
   checkbox.type = "button";
@@ -203,7 +209,7 @@ function createTaskElement(task) {
   return item;
 }
 
-function renderTasks() {
+function renderTasks(animateTaskId) {
   const visibleTasks = getVisibleTasks();
   taskList.replaceChildren();
 
@@ -221,7 +227,7 @@ function renderTasks() {
     empty.append(icon, title, description);
     taskList.append(empty);
   } else {
-    visibleTasks.forEach((task) => taskList.append(createTaskElement(task)));
+    visibleTasks.forEach((task) => taskList.append(createTaskElement(task, task.id === animateTaskId)));
   }
 
   const completedCount = tasks.filter((task) => task.completed).length;
@@ -268,7 +274,7 @@ taskForm.addEventListener("submit", (event) => {
   tasks.push(task);
   saveTasks();
   taskForm.reset();
-  renderTasks();
+  renderTasks(task.id);
   taskTitleInput.focus();
 });
 
@@ -281,6 +287,50 @@ document.querySelectorAll(".nav-link").forEach((button) => {
 });
 
 document.getElementById("sort-select").addEventListener("change", renderTasks);
+document.getElementById("roulette-open").addEventListener("click", () => {
+  const pendingTasks = tasks.filter((task) => !task.completed);
+  if (pendingTasks.length === 0) {
+    showToast("Ruleta potřebuje alespoň jeden nedokončený úkol.");
+    return;
+  }
+  window.clearTimeout(rouletteTimeout);
+  const currentTransform = window.getComputedStyle(rouletteWheel).transform;
+  rouletteWheel.style.transitionDuration = "0ms";
+  rouletteWheel.style.transform = currentTransform === "none" ? "rotate(0deg)" : currentTransform;
+  rouletteSpinButton.disabled = false;
+  rouletteSpinButton.textContent = "Roztočit ruletu";
+  document.getElementById("roulette-hint").textContent = `Vybírá se ze všech nedokončených úkolů (${pendingTasks.length}).`;
+  rouletteResult.textContent = "Ruleta je připravená.";
+  rouletteResult.classList.remove("has-winner");
+  rouletteDialog.showModal();
+  rouletteSpinButton.focus();
+});
+document.getElementById("roulette-close").addEventListener("click", () => rouletteDialog.close());
+rouletteSpinButton.addEventListener("click", () => {
+  const pendingTasks = tasks.filter((task) => !task.completed);
+  if (pendingTasks.length === 0) {
+    rouletteDialog.close();
+    showToast("Ruleta potřebuje alespoň jeden nedokončený úkol.");
+    return;
+  }
+
+  const winner = pendingTasks[Math.floor(Math.random() * pendingTasks.length)];
+  const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 3600;
+  rouletteSpinButton.disabled = true;
+  rouletteSpinButton.textContent = "Ruleta se točí…";
+  rouletteResult.textContent = "Rozhoduje se o dalším úkolu…";
+  rouletteResult.classList.remove("has-winner");
+  rouletteRotation += 1440 + Math.floor(Math.random() * 360);
+  rouletteWheel.style.transitionDuration = `${duration}ms`;
+  rouletteWheel.style.transform = `rotate(${rouletteRotation}deg)`;
+
+  rouletteTimeout = window.setTimeout(() => {
+    rouletteResult.textContent = `Vylosováno: ${winner.title}`;
+    rouletteResult.classList.add("has-winner");
+    rouletteSpinButton.disabled = false;
+    rouletteSpinButton.textContent = "Roztočit znovu";
+  }, duration);
+});
 updateDateHeading();
 renderTasks();
 
