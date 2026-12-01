@@ -2,15 +2,23 @@
 
 const STORAGE_KEY = "gjak-school-planner-tasks-v1";
 const THEME_STORAGE_KEY = "gjak-school-planner-theme-v1";
+const CASINO_STORAGE_KEY = "gjak-school-planner-casino-v1";
+const CASINO_STARTING_BALANCE = 1000;
+const ROULETTE_ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const ROULETTE_RED_NUMBERS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const SLOT_SYMBOLS = ["🍒", "🍋", "🔔", "⭐", "7️⃣"];
 const taskList = document.getElementById("task-list");
 const taskForm = document.getElementById("task-form");
 const taskTitleInput = document.getElementById("task-title");
 const toast = document.getElementById("toast");
 const themeToggle = document.getElementById("theme-toggle");
-const rouletteDialog = document.getElementById("roulette-dialog");
+const casinoDialog = document.getElementById("casino-dialog");
 const rouletteWheel = document.getElementById("roulette-wheel");
+const rouletteBall = document.getElementById("roulette-ball");
+const rouletteNumbers = document.getElementById("roulette-numbers");
 const rouletteResult = document.getElementById("roulette-result");
 const rouletteSpinButton = document.getElementById("roulette-spin");
+const slotsSpinButton = document.getElementById("slots-spin");
 
 const filterLabels = {
   all: "Všechny úkoly",
@@ -21,8 +29,9 @@ const filterLabels = {
 let activeFilter = "all";
 let tasks = loadTasks();
 let toastTimeout;
+let casinoBalance = loadCasinoBalance();
 let rouletteRotation = 0;
-let rouletteTimeout;
+let rouletteBallRotation = 0;
 
 function getSavedTheme() {
   try {
@@ -43,7 +52,7 @@ function applyTheme(theme) {
   themeToggle.setAttribute("aria-pressed", String(isDark));
   document.getElementById("theme-label").textContent = label;
   document.getElementById("theme-icon").textContent = isDark ? "☼" : "◐";
-  document.querySelector('meta[name="theme-color"]').setAttribute("content", isDark ? "#0a0d0b" : "#f1f3eb");
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", isDark ? "#070d0a" : "#dce5dc");
 }
 
 applyTheme(getSavedTheme());
@@ -101,6 +110,87 @@ function showToast(message) {
   toast.classList.add("is-visible");
   window.clearTimeout(toastTimeout);
   toastTimeout = window.setTimeout(() => toast.classList.remove("is-visible"), 5000);
+}
+
+function loadCasinoBalance() {
+  try {
+    const saved = localStorage.getItem(CASINO_STORAGE_KEY);
+    if (saved === null) return CASINO_STARTING_BALANCE;
+    const balance = Number(saved);
+    if (!Number.isSafeInteger(balance) || balance < 0) throw new TypeError("Virtuální stav žetonů nemá očekávaný formát.");
+    return balance;
+  } catch (error) {
+    showToast("Stav virtuálních žetonů se nepodařilo načíst. Začínáš s 1 000 žetony.");
+    console.error("Načtení virtuálních žetonů selhalo:", error);
+    return CASINO_STARTING_BALANCE;
+  }
+}
+
+function saveCasinoBalance() {
+  try {
+    localStorage.setItem(CASINO_STORAGE_KEY, String(casinoBalance));
+    return true;
+  } catch (error) {
+    showToast("Stav žetonů se nepodařilo uložit. Zkontroluj úložiště prohlížeče.");
+    console.error("Uložení virtuálních žetonů selhalo:", error);
+    return false;
+  }
+}
+
+function formatCredits(amount) {
+  return new Intl.NumberFormat("cs-CZ").format(amount);
+}
+
+function updateCasinoBalance() {
+  document.getElementById("casino-balance").textContent = formatCredits(casinoBalance);
+}
+
+function getRouletteColor(number) {
+  if (number === 0) return "green";
+  return ROULETTE_RED_NUMBERS.has(number) ? "red" : "black";
+}
+
+function renderRouletteWheel() {
+  const segmentAngle = 360 / ROULETTE_ORDER.length;
+  const gradientStops = [];
+  ROULETTE_ORDER.forEach((number, index) => {
+    const color = getRouletteColor(number);
+    const label = document.createElement("span");
+    const angle = index * segmentAngle;
+    label.className = `roulette-number ${color}`;
+    label.textContent = String(number);
+    label.style.setProperty("--wheel-angle", `${angle}deg`);
+    rouletteNumbers.append(label);
+    const start = index * segmentAngle;
+    const end = (index + 1) * segmentAngle;
+    const fill = color === "green" ? "#176447" : color === "red" ? "#a3373f" : "#171b19";
+    const divider = Math.min(0.35, segmentAngle / 8);
+    gradientStops.push(`${fill} ${start}deg ${end - divider}deg`, `#c4a45e ${end - divider}deg ${end}deg`);
+  });
+  rouletteNumbers.style.background = `conic-gradient(from -${segmentAngle / 2}deg, ${gradientStops.join(", ")})`;
+}
+
+function setCasinoBusy(isBusy) {
+  document.querySelectorAll(".casino-tabs button, #casino-reset, #roulette-bet-type, #roulette-number, #roulette-stake, #roulette-spin, #slots-stake, #slots-spin")
+    .forEach((control) => { control.disabled = isBusy; });
+}
+
+function withdrawStake(input) {
+  const stake = Number(input.value);
+  if (!Number.isSafeInteger(stake) || stake < 1) {
+    showToast("Zadej sázku alespoň 1 žeton.");
+    input.focus();
+    return null;
+  }
+  if (stake > casinoBalance) {
+    showToast("Na takovou sázku nemáš dost žetonů.");
+    input.focus();
+    return null;
+  }
+  casinoBalance -= stake;
+  updateCasinoBalance();
+  saveCasinoBalance();
+  return stake;
 }
 
 function updateDateHeading() {
@@ -287,50 +377,151 @@ document.querySelectorAll(".nav-link").forEach((button) => {
 });
 
 document.getElementById("sort-select").addEventListener("change", renderTasks);
-document.getElementById("roulette-open").addEventListener("click", () => {
-  const pendingTasks = tasks.filter((task) => !task.completed);
-  if (pendingTasks.length === 0) {
-    showToast("Ruleta potřebuje alespoň jeden nedokončený úkol.");
-    return;
-  }
-  window.clearTimeout(rouletteTimeout);
-  const currentTransform = window.getComputedStyle(rouletteWheel).transform;
-  rouletteWheel.style.transitionDuration = "0ms";
-  rouletteWheel.style.transform = currentTransform === "none" ? "rotate(0deg)" : currentTransform;
-  rouletteSpinButton.disabled = false;
-  rouletteSpinButton.textContent = "Roztočit ruletu";
-  document.getElementById("roulette-hint").textContent = `Vybírá se ze všech nedokončených úkolů (${pendingTasks.length}).`;
-  rouletteResult.textContent = "Ruleta je připravená.";
-  rouletteResult.classList.remove("has-winner");
-  rouletteDialog.showModal();
-  rouletteSpinButton.focus();
+const rouletteTab = document.getElementById("casino-tab-roulette");
+const slotsTab = document.getElementById("casino-tab-slots");
+const rouletteGame = document.getElementById("casino-roulette");
+const slotsGame = document.getElementById("casino-slots");
+const casinoTabs = [rouletteTab, slotsTab];
+const slotReels = [
+  document.getElementById("slot-reel-1"),
+  document.getElementById("slot-reel-2"),
+  document.getElementById("slot-reel-3")
+];
+
+function selectCasinoGame(selectedTab) {
+  const showRoulette = selectedTab === rouletteTab;
+  rouletteTab.setAttribute("aria-selected", String(showRoulette));
+  slotsTab.setAttribute("aria-selected", String(!showRoulette));
+  rouletteGame.hidden = !showRoulette;
+  slotsGame.hidden = showRoulette;
+}
+
+casinoTabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => selectCasinoGame(tab));
+  tab.addEventListener("keydown", (event) => {
+    let nextIndex = index;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") nextIndex = (index + 1) % casinoTabs.length;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") nextIndex = (index + casinoTabs.length - 1) % casinoTabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = casinoTabs.length - 1;
+    else return;
+    event.preventDefault();
+    casinoTabs[nextIndex].focus();
+    selectCasinoGame(casinoTabs[nextIndex]);
+  });
 });
-document.getElementById("roulette-close").addEventListener("click", () => rouletteDialog.close());
+
+document.getElementById("casino-open").addEventListener("click", () => {
+  updateCasinoBalance();
+  casinoDialog.showModal();
+  (rouletteTab.getAttribute("aria-selected") === "true" ? rouletteTab : slotsTab).focus();
+});
+document.getElementById("casino-close").addEventListener("click", () => casinoDialog.close());
+document.getElementById("casino-reset").addEventListener("click", () => {
+  casinoBalance = CASINO_STARTING_BALANCE;
+  updateCasinoBalance();
+  saveCasinoBalance();
+  showToast("Pokladna doplněna na 1 000 virtuálních žetonů.");
+});
+document.getElementById("roulette-bet-type").addEventListener("change", (event) => {
+  document.getElementById("roulette-number-wrap").hidden = event.currentTarget.value !== "number";
+});
+
 rouletteSpinButton.addEventListener("click", () => {
-  const pendingTasks = tasks.filter((task) => !task.completed);
-  if (pendingTasks.length === 0) {
-    rouletteDialog.close();
-    showToast("Ruleta potřebuje alespoň jeden nedokončený úkol.");
+  const betType = document.getElementById("roulette-bet-type").value;
+  const chosenNumber = Number(document.getElementById("roulette-number").value);
+  if (betType === "number" && (!Number.isInteger(chosenNumber) || chosenNumber < 0 || chosenNumber > 36)) {
+    showToast("Vyber číslo od 0 do 36.");
+    document.getElementById("roulette-number").focus();
     return;
   }
 
-  const winner = pendingTasks[Math.floor(Math.random() * pendingTasks.length)];
-  const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 3600;
-  rouletteSpinButton.disabled = true;
-  rouletteSpinButton.textContent = "Ruleta se točí…";
-  rouletteResult.textContent = "Rozhoduje se o dalším úkolu…";
+  const stake = withdrawStake(document.getElementById("roulette-stake"));
+  if (stake === null) return;
+  const winningIndex = Math.floor(Math.random() * ROULETTE_ORDER.length);
+  const winningNumber = ROULETTE_ORDER[winningIndex];
+  const winningColor = getRouletteColor(winningNumber);
+  const segmentAngle = 360 / ROULETTE_ORDER.length;
+  const currentAngle = ((rouletteRotation % 360) + 360) % 360;
+  const alignment = (360 - ((winningIndex * segmentAngle + currentAngle) % 360)) % 360;
+  rouletteRotation += alignment + (6 + Math.floor(Math.random() * 3)) * 360;
+  const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 4800;
+  setCasinoBusy(true);
+  rouletteResult.textContent = "Kolo se roztáčí…";
   rouletteResult.classList.remove("has-winner");
-  rouletteRotation += 1440 + Math.floor(Math.random() * 360);
+  rouletteSpinButton.textContent = "Kolo se točí…";
   rouletteWheel.style.transitionDuration = `${duration}ms`;
   rouletteWheel.style.transform = `rotate(${rouletteRotation}deg)`;
+  rouletteBallRotation -= (8 + Math.floor(Math.random() * 3)) * 360;
+  rouletteBall.style.transitionDuration = `${duration}ms`;
+  rouletteBall.style.transform = `rotate(${rouletteBallRotation}deg) translateY(var(--ball-radius))`;
 
-  rouletteTimeout = window.setTimeout(() => {
-    rouletteResult.textContent = `Vylosováno: ${winner.title}`;
-    rouletteResult.classList.add("has-winner");
-    rouletteSpinButton.disabled = false;
+  window.setTimeout(() => {
+    let payout = 0;
+    if (betType === "number" && winningNumber === chosenNumber) payout = stake * 36;
+    else if (betType === winningColor && (betType === "red" || betType === "black")) payout = stake * 2;
+    else if (betType === "even" && winningNumber !== 0 && winningNumber % 2 === 0) payout = stake * 2;
+    else if (betType === "odd" && winningNumber % 2 === 1) payout = stake * 2;
+
+    if (payout > 0) {
+      casinoBalance += payout;
+      saveCasinoBalance();
+    }
+    updateCasinoBalance();
+    const colorName = winningColor === "green" ? "zelená" : winningColor === "red" ? "červená" : "černá";
+    rouletteResult.textContent = payout > 0
+      ? `Padla ${winningNumber} (${colorName}) — vrací se ${formatCredits(payout)} žetonů.`
+      : `Padla ${winningNumber} (${colorName}) — sázka propadá.`;
+    rouletteResult.classList.toggle("has-winner", payout > 0);
     rouletteSpinButton.textContent = "Roztočit znovu";
+    setCasinoBusy(false);
   }, duration);
 });
+slotsSpinButton.addEventListener("click", () => {
+  const stake = withdrawStake(document.getElementById("slots-stake"));
+  if (stake === null) return;
+  const result = Array.from({ length: 3 }, () => SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)]);
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stopDelays = reducedMotion ? [0, 0, 0] : [900, 1250, 1600];
+  const reelIntervals = [];
+  setCasinoBusy(true);
+  document.getElementById("slots-result").textContent = "Válce se roztáčejí…";
+  document.getElementById("slots-result").classList.remove("has-winner");
+  slotsSpinButton.textContent = "Automat se točí…";
+
+  slotReels.forEach((reel, index) => {
+    if (!reducedMotion) {
+      reel.classList.add("is-spinning");
+      reelIntervals[index] = window.setInterval(() => {
+        reel.textContent = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)];
+      }, 90);
+    }
+    window.setTimeout(() => {
+      window.clearInterval(reelIntervals[index]);
+      reel.textContent = result[index];
+      reel.classList.remove("is-spinning");
+    }, stopDelays[index]);
+  });
+
+  window.setTimeout(() => {
+    const cherryCount = result.filter((symbol) => symbol === "🍒").length;
+    const allSame = result.every((symbol) => symbol === result[0]);
+    const payout = cherryCount === 3 ? stake * 10 : allSame ? stake * 5 : cherryCount === 2 ? stake * 2 : 0;
+    if (payout > 0) {
+      casinoBalance += payout;
+      saveCasinoBalance();
+    }
+    updateCasinoBalance();
+    document.getElementById("slots-result").textContent = payout > 0
+      ? `Výhra! Vrací se ${formatCredits(payout)} žetonů.`
+      : "Tentokrát bez výhry. Zkus to znovu.";
+    document.getElementById("slots-result").classList.toggle("has-winner", payout > 0);
+    slotsSpinButton.textContent = "Zatočit znovu";
+    setCasinoBusy(false);
+  }, reducedMotion ? 0 : 1750);
+});
+renderRouletteWheel();
+updateCasinoBalance();
 updateDateHeading();
 renderTasks();
 

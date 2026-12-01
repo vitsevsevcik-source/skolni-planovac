@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0a0d0b">
+  <meta name="theme-color" content="#070d0a">
   <meta name="description" content="Přehledný plánovač školních úkolů pro studenty Gymnázia J. A. Komenského v Uherském Brodě.">
   <meta name="mobile-web-app-capable" content="yes">
   <title>Školní plánovač | GJAK Uherský Brod</title>
@@ -23,7 +23,7 @@
         <span class="brand-copy"><strong>Školní plánovač</strong><small>GJAK · Uherský Brod</small></span>
       </a>
 
-      <div class="sidebar-label">ŘÍDICÍ PULT · PŘEHLED</div>
+      <div class="sidebar-label">HLAVNÍ SÁL · PŘEHLED</div>
       <nav class="main-nav">
         <button class="nav-link is-active" type="button" data-filter="all">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
@@ -92,13 +92,13 @@
 
       <section class="welcome-section">
         <div>
-          <p class="eyebrow" id="today-label">STROJOVNA STUDIA · UHERSKÝ BROD</p>
+          <p class="eyebrow" id="today-label">HLAVNÍ SÁL · UHERSKÝ BROD</p>
           <h1 id="greeting">Připrav plán. Splň misi.</h1>
           <p class="welcome-text">Tvoje školní mise, termíny a úkoly přehledně na jednom místě. Soustřeď se na další krok.</p>
         </div>
         <div class="welcome-decoration" aria-hidden="true">
-          <span class="sun-shape"></span><span class="deco-star star-one">✳</span><span class="deco-star star-two">✦</span>
-          <span class="deco-note"><span>✎</span></span>
+          <span class="sun-shape"></span><span class="deco-star star-one">♦</span><span class="deco-star star-two">♣</span>
+          <span class="deco-note"><span>♠</span></span>
           <span class="steam-puff puff-one"></span><span class="steam-puff puff-two"></span><span class="steam-puff puff-three"></span>
         </div>
       </section>
@@ -136,7 +136,7 @@
                   <option value="created">Nejnovější</option>
                 </select>
               </label>
-              <button class="roulette-launch" id="roulette-open" type="button"><span aria-hidden="true">◉</span> Ruleta</button>
+              <button class="roulette-launch" id="casino-open" type="button"><span aria-hidden="true">🎰</span> Kasino</button>
             </div>
           </div>
           <div class="task-list" id="task-list" aria-live="polite"></div>
@@ -182,17 +182,68 @@
       <footer class="page-footer">Vytvořeno pro pohodovější školní dny <span aria-hidden="true">✦</span></footer>
     </main>
   </div>
-  <dialog class="roulette-dialog" id="roulette-dialog" aria-labelledby="roulette-title">
-    <button class="roulette-close" id="roulette-close" type="button" aria-label="Zavřít ruletu">×</button>
-    <p class="eyebrow">NÁHODNÝ VÝBĚR · PLÁNOVACÍ KONZOLA</p>
-    <h2 id="roulette-title">Ruleta úkolů</h2>
-    <p class="roulette-hint" id="roulette-hint">Rozhodni, do čeho se pustíš jako první.</p>
-    <div class="roulette-wheel-wrap" aria-hidden="true">
-      <span class="roulette-pointer"></span>
-      <div class="roulette-wheel" id="roulette-wheel"><span class="roulette-hub">G</span></div>
+  <dialog class="roulette-dialog" id="casino-dialog" aria-labelledby="casino-title">
+    <button class="roulette-close" id="casino-close" type="button" aria-label="Zavřít kasino">×</button>
+    <p class="eyebrow">SALÓN · VIRTUÁLNÍ ŽETONY</p>
+    <h2 id="casino-title">Zlatý salón</h2>
+    <p class="roulette-hint">Jen pro zábavu — bez skutečných peněz.</p>
+    <div class="casino-bank">
+      <span>POKLADNA</span>
+      <strong><span id="casino-balance">1 000</span> <small>žetonů</small></strong>
+      <button class="casino-reset" id="casino-reset" type="button">Doplnit žetony</button>
     </div>
-    <p class="roulette-result" id="roulette-result" role="status" aria-live="polite">Ruleta je připravená.</p>
-    <button class="roulette-spin" id="roulette-spin" type="button">Roztočit ruletu</button>
+    <div class="casino-tabs" role="tablist" aria-label="Hry">
+      <button id="casino-tab-roulette" type="button" role="tab" aria-selected="true" aria-controls="casino-roulette">Ruleta</button>
+      <button id="casino-tab-slots" type="button" role="tab" aria-selected="false" aria-controls="casino-slots">Automat 🍒</button>
+    </div>
+    <section class="casino-game" id="casino-roulette" role="tabpanel" aria-labelledby="casino-tab-roulette">
+      <p class="casino-instructions">Evropská ruleta (0–36): přesné číslo 35:1; barva nebo sudá/lichá 1:1.</p>
+      <div class="roulette-wheel-wrap" aria-hidden="true">
+        <span class="roulette-pointer"></span>
+        <div class="roulette-wheel" id="roulette-wheel">
+          <div class="roulette-numbers" id="roulette-numbers"></div>
+          <span class="roulette-hub">✦</span>
+        </div>
+        <span class="roulette-ball" id="roulette-ball"></span>
+      </div>
+      <p class="roulette-result" id="roulette-result" role="status" aria-live="polite">Roztoč kolo a zkus své štěstí.</p>
+      <div class="casino-controls">
+        <label for="roulette-bet-type">Sázka na
+          <select id="roulette-bet-type">
+            <option value="red">Červenou</option>
+            <option value="black">Černou</option>
+            <option value="even">Sudé</option>
+            <option value="odd">Liché</option>
+            <option value="number">Konkrétní číslo</option>
+          </select>
+        </label>
+        <label id="roulette-number-wrap" for="roulette-number" hidden>Číslo (0–36)
+          <input id="roulette-number" type="number" min="0" max="36" value="7" step="1">
+        </label>
+        <label for="roulette-stake">Sázka (žetony)
+          <input id="roulette-stake" type="number" min="1" step="1" value="10">
+        </label>
+        <button class="roulette-spin" id="roulette-spin" type="button">Roztočit ruletu</button>
+      </div>
+    </section>
+    <section class="casino-game" id="casino-slots" role="tabpanel" aria-labelledby="casino-tab-slots" hidden>
+      <p class="casino-instructions">Tři válce, třešně a trochu štěstí. Sázka se odečte při každém zatočení.</p>
+      <div class="slots-machine" aria-label="Tříválcový automat">
+        <div class="slot-window" aria-live="off">
+          <span class="slot-reel" id="slot-reel-1">🍒</span>
+          <span class="slot-reel" id="slot-reel-2">🍒</span>
+          <span class="slot-reel" id="slot-reel-3">🍒</span>
+        </div>
+        <span class="slots-payline" aria-hidden="true"></span>
+      </div>
+      <p class="roulette-result" id="slots-result" role="status" aria-live="polite">🍒🍒🍒 výplata 10× · tři stejné 5× · dvě třešně 2×</p>
+      <div class="casino-controls slots-controls">
+        <label for="slots-stake">Sázka (žetony)
+          <input id="slots-stake" type="number" min="1" step="1" value="10">
+        </label>
+        <button class="roulette-spin" id="slots-spin" type="button">Zatočit válci</button>
+      </div>
+    </section>
   </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>

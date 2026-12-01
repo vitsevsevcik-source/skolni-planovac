@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "gjak-planner-v2";
+const CACHE_NAME = "gjak-planner-v9";
 const APP_FILES = [
   "./",
   "./index.html",
