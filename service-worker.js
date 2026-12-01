@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "gjak-planner-v3";
+const CACHE_NAME = "gjak-planner-v2";
 const APP_FILES = [
   "./",
   "./index.html",
@@ -39,7 +39,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith((async () => {
       try {
-        const response = await fetch(request);
+        const response = await fetch(request, { cache: "no-cache" });
         if (response.ok) {
           const cache = await caches.open(CACHE_NAME);
           await cache.put(request, response.clone());
@@ -57,16 +57,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then((cachedResponse) => {
+  event.respondWith((async () => {
+    const cachedResponse = await caches.match(request);
+    try {
+      const response = await fetch(request, { cache: "no-cache" });
+      if (response.ok && response.type === "basic") {
+        const cache = await caches.open(CACHE_NAME);
+        await cache.put(request, response.clone());
+      }
+      return response;
+    } catch (error) {
       if (cachedResponse) return cachedResponse;
-      return fetch(request).then((response) => {
-        if (response.ok && response.type === "basic") {
-          const responseCopy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, responseCopy));
-        }
-        return response;
-      });
-    })
-  );
+      throw error;
+    }
+  })());
 });
